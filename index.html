@@ -64,7 +64,7 @@ form{display:grid;gap:11px}label{font-size:12px;color:var(--muted);display:grid;
     <h2>Position hinzufügen</h2>
     <form id="positionForm">
       <label>Plattform<select id="platform" required><option>Tangem</option><option>Bitvavo</option><option>eToro</option><option>BingX</option><option>Coinbase</option></select></label>
-      <label>Coin-Symbol<input id="symbol" list="supportedCoins" placeholder="z. B. BTC, ETH, AVAX" maxlength="12" required autocapitalize="characters"><datalist id="supportedCoins"><option value="BTC"><option value="ETH"><option value="AVAX"><option value="AERO"><option value="KAS"><option value="PLUME"></datalist></label>
+      <label>Coin-Symbol<input id="symbol" list="supportedCoins" placeholder="z. B. BTC, ETH, AVAX" maxlength="12" required autocapitalize="characters"><datalist id="supportedCoins"><option value="BTC"><option value="ETH"><option value="AVAX"><option value="AERO"><option value="KAS"><option value="PLUME"><option value="PENGU"><option value="ONDO"><option value="SUI"><option value="AIOZ"><option value="HBAR"><option value="APT"><option value="SEI"><option value="CRO"></datalist></label>
       <label>Menge<input id="quantity" type="number" min="0" step="any" placeholder="z. B. 0.25" required></label>
       <label>Durchschnittlicher Kaufpreis pro Coin (<span class="currencyLabel">CHF</span>)<input id="buyPrice" type="number" min="0" step="any" placeholder="z. B. 72000" required></label>
       <label>Aktueller Kurs pro Coin (<span class="currencyLabel">CHF</span>)<input id="currentPrice" type="number" min="0" step="any" placeholder="z. B. 88000" required></label>
@@ -81,7 +81,7 @@ form{display:grid;gap:11px}label{font-size:12px;color:var(--muted);display:grid;
       <p class="note">Referenzkurse, keine sekündlichen Devisenhandelspreise. Die App rechnet intern weiterhin in CHF.</p>
     </div>
     <div class="card"><h2>Live-Kryptokurse</h2>
-      <p class="note">BTC, ETH, AVAX, AERO, KAS und PLUME werden über CoinGecko abgerufen. Ein kostenloser Demo-API-Schlüssel wird empfohlen.</p>
+      <p class="note">ETH, AVAX, AERO, KAS, PLUME, PENGU, ONDO, SUI, AIOZ, HBAR, APT, SEI und CRO werden über CoinGecko abgerufen. BTC kommt live von Coinbase. Ein kostenloser Demo-API-Schlüssel wird empfohlen.</p>
       <label>CoinGecko Demo API-Schlüssel (optional)<input id="cgKey" type="password" autocomplete="off" placeholder="Dein persönlicher API-Schlüssel"></label>
       <button class="secondary" id="saveCgKey">API-Schlüssel speichern</button>
       <p class="note" id="cryptoStatus">Kryptokurse werden geladen …</p>
@@ -141,7 +141,9 @@ $('clearAll').addEventListener('click',()=>{if(confirm('Wirklich alle Positionen
 function download(name,data,type){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
 const liveCoinIds={
  ETH:'ethereum',AVAX:'avalanche-2',AERO:'aerodrome-finance',
- KAS:'kaspa',PLUME:'plume'
+ KAS:'kaspa',PLUME:'plume',PENGU:'pudgy-penguins',ONDO:'ondo-finance',
+ SUI:'sui',AIOZ:'aioz-network',HBAR:'hedera-hashgraph',APT:'aptos',
+ SEI:'sei-network',CRO:'crypto-com-chain'
 };
 let coinbaseBtcUsd=0,coinbaseSocket=null,coinbaseLastUpdate=0;
 async function refreshFxRate(){
@@ -183,7 +185,7 @@ async function refreshCryptoPrices(){
    if(symbolsUpdated.length)save();
    render();
    const unique=[...new Set(symbolsUpdated)];
-   status.textContent='Livekurse: BTC über Coinbase · ETH, AVAX, AERO, KAS und PLUME über CoinGecko. '+(unique.length?'Positionen aktualisiert: '+unique.join(', '):'Noch keine passenden Positionen eingetragen.')+' · CoinGecko-Prüfung alle 60 Sekunden.';
+   status.textContent='Livekurse: BTC über Coinbase · ETH, AVAX, AERO, KAS, PLUME, PENGU, ONDO, SUI, AIOZ, HBAR, APT, SEI und CRO über CoinGecko. '+(unique.length?'Positionen aktualisiert: '+unique.join(', '):'Noch keine passenden Positionen eingetragen.')+' · CoinGecko-Prüfung alle 60 Sekunden.';
    status.className='note positive';
    const hero=$('btcLiveStatus');if(hero)hero.textContent='BTC live über Coinbase · ETH, AVAX, AERO, KAS und PLUME über CoinGecko.';
  }catch(err){
