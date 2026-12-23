@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "basty-crypto-v5";
+const CACHE_NAME = "basty-crypto-v6";
 
 const FILES_TO_CACHE = [
   "./",
@@ -22,7 +22,11 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name.startsWith("basty-crypto-") && name !== CACHE_NAME)
+          .filter(
+            (name) =>
+              name.startsWith("basty-crypto-") &&
+              name !== CACHE_NAME
+          )
           .map((name) => caches.delete(name))
       );
     })
@@ -43,10 +47,12 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();
+
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, copy);
           });
         }
+
         return response;
       })
       .catch(() => caches.match(event.request))
