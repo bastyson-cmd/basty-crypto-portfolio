@@ -31,7 +31,7 @@ form{display:grid;gap:11px}label{font-size:12px;color:var(--muted);display:grid;
 
 .monthly-challenge{margin-top:16px;padding:15px;border:1px solid #47745f;background:linear-gradient(135deg,#173b32,#173047);border-radius:16px}.monthly-target{display:block;font-size:24px;margin-top:3px}.monthly-status{border-radius:999px;padding:7px 10px;background:#ffffff14;color:#d9f6e9;font-size:12px;font-weight:800}.monthly-track{height:12px;background:#ffffff20;border-radius:99px;overflow:hidden;margin:14px 0 7px}.monthly-fill{height:100%;width:0;background:linear-gradient(90deg,#36bd83,#a5f2c9);border-radius:99px;transition:width .35s ease}.monthly-meta{font-size:12px;color:#d3e7df}.monthly-message{font-weight:750;color:#a5f2c9;margin:9px 0;font-size:14px}
 
-</style>
+.ath-panel{margin-top:14px;padding:13px 14px;border:1px solid #4c6a8d;border-radius:15px;background:linear-gradient(120deg,#1c3551,#17263b)}.ath-value{font-size:clamp(23px,6vw,30px);font-weight:850;margin:5px 0}.ath-status{font-size:11px;font-weight:800;color:#a5f2c9;background:#ffffff12;border-radius:99px;padding:5px 8px}.ath-meta{font-size:11px;color:var(--muted);margin-bottom:9px}.ath-track{height:7px;background:#ffffff18;border-radius:99px;overflow:hidden}.ath-fill{height:100%;background:linear-gradient(90deg,#3dd598,#9bf2c6);border-radius:99px}.transaction .danger{font-size:12px;padding:5px 8px;border:1px solid #713e4a;border-radius:9px}.transaction-actions{display:flex;justify-content:flex-end;margin-top:6px}\n</style>
 </head>
 <body>
 <main class="wrap">
@@ -48,6 +48,13 @@ form{display:grid;gap:11px}label{font-size:12px;color:var(--muted);display:grid;
     <div class="eyebrow">GESAMTVERMÖGEN</div>
     <div class="total" id="total">CHF 0.00</div>
     <div class="row"><span class="muted" id="invested">Investiert: CHF 0.00</span><strong id="profit" class="positive">+CHF 0.00 (0.00%)</strong></div>
+    <div class="ath-panel" aria-live="polite">
+      <div class="row"><span class="eyebrow">🏆 PORTFOLIO-ALLZEITHOCH</span><span id="athStatus" class="ath-status">Wird erfasst</span></div>
+      <div class="ath-value" id="athValue">—</div>
+      <div class="row ath-meta"><span id="athDate">ATH-Datum: —</span><span id="athGap">Abstand: —</span></div>
+      <div class="ath-track"><div id="athFill" class="ath-fill" style="width:100%"></div></div>
+      <div class="note" id="athNote">Dein persönlicher Höchststand wird ab dieser Version gespeichert.</div>
+    </div>
     <div class="stats">
       <div class="stat"><span class="muted">Coins im Portfolio</span><b id="coinCount">0</b></div>
       <div class="stat"><span class="muted">Positionen</span><b id="positionCount">0</b></div>
@@ -161,6 +168,8 @@ if(!Array.isArray(assets)){assets=[{symbol:'MSTR',type:'stock',name:'Strategy In
 assets=assets.map(a=>({...a,type:a.type||(a.symbol==='VUAA'?'etf':'stock')}));
 let transactions=JSON.parse(localStorage.getItem('basty_transactions_v1')||'[]');
 let snapshots=JSON.parse(localStorage.getItem('basty_snapshots_v1')||'[]');
+let portfolioATH=JSON.parse(localStorage.getItem('basty_portfolio_ath_v1')||'null');
+
 function saveAssets(){localStorage.setItem('basty_assets_v1',JSON.stringify(assets));}
 function saveTransactions(){localStorage.setItem('basty_transactions_v1',JSON.stringify(transactions));}
 function assetToCHF(a){const rate=a.currency==='USD'?usdFx:fx;return a.currency==='CHF'?1:rate;}
@@ -207,7 +216,7 @@ function renderAssetDistribution(type,elementId){
 function render(){
  const coins=aggregate(),cryptoCost=positions.reduce((s,p)=>s+p.qty*p.buyCHF,0),cryptoValue=positions.reduce((s,p)=>s+p.qty*p.currentCHF,0),assetCost=assets.reduce((s,a)=>s+assetCostCHF(a),0),assetValue=assets.reduce((s,a)=>s+assetValueCHF(a),0),cost=cryptoCost+assetCost,value=cryptoValue+assetValue,gain=value-cost;
  const stockCost=assets.filter(a=>(a.type||'stock')==='stock').reduce((s,a)=>s+assetCostCHF(a),0),stockValue=assets.filter(a=>(a.type||'stock')==='stock').reduce((s,a)=>s+assetValueCHF(a),0),etfCost=assets.filter(a=>a.type==='etf').reduce((s,a)=>s+assetCostCHF(a),0),etfValue=assets.filter(a=>a.type==='etf').reduce((s,a)=>s+assetValueCHF(a),0);
- $('total').textContent=money(value);renderGoal(value);$('assetTotalValue').textContent=money(assetValue);$('assetTotalCost').textContent=money(assetCost);$('assetTotalGain').textContent=(assetValue>=assetCost?'+':'')+money(assetValue-assetCost);$('assetTotalGain').className=assetValue>=assetCost?'positive':'negative';$('assetTotalPct').textContent=assetCost?pct((assetValue-assetCost)/assetCost*100):'—';$('assetTotalPct').className=assetValue>=assetCost?'positive':'negative';renderAssetDistribution('stock','stockDistribution');renderAssetDistribution('etf','etfDistribution');$('invested').textContent='Investiert: '+money(cost);
+ updatePortfolioATH(value);$('total').textContent=money(value);renderGoal(value);$('assetTotalValue').textContent=money(assetValue);$('assetTotalCost').textContent=money(assetCost);$('assetTotalGain').textContent=(assetValue>=assetCost?'+':'')+money(assetValue-assetCost);$('assetTotalGain').className=assetValue>=assetCost?'positive':'negative';$('assetTotalPct').textContent=assetCost?pct((assetValue-assetCost)/assetCost*100):'—';$('assetTotalPct').className=assetValue>=assetCost?'positive':'negative';renderAssetDistribution('stock','stockDistribution');renderAssetDistribution('etf','etfDistribution');$('invested').textContent='Investiert: '+money(cost);
  $('profit').textContent=(gain>=0?'+':'')+money(gain)+' ('+(cost?pct(gain/cost*100):'0.00%')+')';$('profit').className=gain>=0?'positive':'negative';
  $('coinCount').textContent=coins.length;$('positionCount').textContent=positions.length+assets.length;
  $('assetList').innerHTML=assets.map(a=>{let v=assetValueCHF(a),c=assetCostCHF(a),g=v-c,pr=c?g/c*100:0;return `<div class="asset-card"><div class="row"><b>${a.symbol}</b><span class="note">${a.type==='etf'?'ETF':'Aktie'} · ${a.currency}</span></div><div style="font-size:20px;font-weight:800;margin:8px 0">${money(v)}</div><div class="note">${a.qty.toLocaleString('de-CH',{maximumFractionDigits:8})} Anteile<br>Ø Kauf: ${a.buy.toFixed(2)} ${a.currency}<br>Aktueller Kurs: ${a.price.toFixed(a.price<1?6:2)} ${a.currency}<br>Investiert: ${money(c)}</div><div class="${g>=0?'positive':'negative'}" style="margin-top:6px">${g>=0?'+':''}${money(g)} (${pct(pr)})</div></div>`}).join('');
@@ -227,6 +236,22 @@ function render(){
  $('coinList').innerHTML=coins.length?coins.map(c=>{let avg=c.cost/c.qty,now=c.value/c.qty,g=c.value-c.cost,pr=c.cost?g/c.cost*100:0;let rows=positions.map((p,i)=>({...p,_i:i})).filter(p=>p.symbol.toUpperCase()===c.symbol).map(p=>`<div class="position-row"><div><b>${p.platform}</b><div class="coinmeta">${p.qty.toLocaleString('de-CH',{maximumFractionDigits:10})} ${p.symbol} · Kauf ${moneyPrecise(p.buyCHF)} / Coin · Kurs ${moneyPrecise(p.currentCHF)}</div></div><div class="actions"><button class="secondary" type="button" data-edit="${p._i}">Bearbeiten</button><button class="danger" type="button" data-delete="${p._i}">Löschen</button></div></div>`).join('');return `<article class="coin"><div class="coinhead"><div><div class="symbol">${c.symbol}</div><div class="coinmeta">${c.qty.toLocaleString('de-CH',{maximumFractionDigits:10})} Stück · ${c.items} Position(en)</div></div><div style="text-align:right"><b>${money(c.value)}</b><div class="${g>=0?'positive':'negative'}" style="font-size:12px">${pct(pr)}</div></div></div><div class="metrics"><div class="metric">Ø Einkaufspreis<strong>${moneyPrecise(avg)}</strong></div><div class="metric">Aktueller Kurs<strong>${moneyPrecise(now)}</strong></div><div class="metric">Investiert<strong>${money(c.cost)}</strong></div><div class="metric">Gewinn / Verlust<strong class="${g>=0?'positive':'negative'}">${(g>=0?'+':'')+money(g)}</strong></div></div><div class="position-list"><div class="coinmeta" style="margin:14px 0 7px">Einzelne Positionen</div>${rows}</div></article>`}).join(''):'<div class="empty">Noch keine Coins vorhanden.</div>';
 }
 
+function updatePortfolioATH(currentValue){
+ const today=new Date().toISOString().slice(0,10);
+ const previous=portfolioATH&&Number(portfolioATH.value)>0?Number(portfolioATH.value):0;
+ if(currentValue>previous){
+   portfolioATH={value:currentValue,date:today};
+   localStorage.setItem('basty_portfolio_ath_v1',JSON.stringify(portfolioATH));
+   $('athStatus').textContent=previous?'NEUES ATH! 🎉':'ATH wird erfasst';
+ }else{$('athStatus').textContent='Bisheriger Höchststand';}
+ const peak=portfolioATH?Number(portfolioATH.value):currentValue;
+ const gap=peak>0?Math.max(0,(peak-currentValue)/peak*100):0;
+ $('athValue').textContent=money(peak);
+ $('athDate').textContent='ATH-Datum: '+(portfolioATH?.date||today);
+ $('athGap').textContent=gap<0.005?'Neues Hoch':`−${money(Math.max(0,peak-currentValue))} · −${gap.toFixed(2)}%`;
+ $('athFill').style.width=Math.max(0,Math.min(100,peak?currentValue/peak*100:100))+'%';
+ $('athNote').textContent='Höchster gespeicherter Gesamtwert seit Aktivierung der ATH-Aufzeichnung. Frühere Höchststände sind nicht rückwirkend verfügbar.';
+}
 function renderAnalytics(totalValue,totalCost){
  const today=new Date().toISOString().slice(0,10),last=snapshots[snapshots.length-1];
  if(!last||last.date!==today)snapshots.push({date:today,value:totalValue});else last.value=totalValue;
@@ -236,7 +261,7 @@ function renderAnalytics(totalValue,totalCost){
  const monthly={};transactions.filter(t=>['buy','deposit'].includes(t.type)).forEach(t=>{const k=t.date.slice(0,7);monthly[k]=(monthly[k]||0)+t.amount;});
  const keys=Object.keys(monthly).sort().slice(-8),max=Math.max(1,...keys.map(k=>monthly[k]));
  $('monthlyChart').innerHTML=keys.length?keys.map(k=>`<div class="barrow"><div class="row"><span>${k}</span><b>${money(monthly[k])}</b></div><div class="bartrack"><div class="barfill" style="width:${monthly[k]/max*100}%"></div></div></div>`).join(''):'Neue Käufe werden hier nach Monat erfasst.';
- $('transactionList').innerHTML=transactions.length?transactions.slice().reverse().slice(0,15).map(t=>`<div class="transaction"><div class="row"><b>${t.symbol} · ${{buy:'Kauf',sell:'Verkauf',deposit:'Einzahlung',withdraw:'Auszahlung'}[t.type]||t.type}</b><span>${money(t.amount)}</span></div><div class="note">${t.date} · ${t.qty?String(t.qty)+' Stück · ':''}${t.note||''}</div></div>`).join(''):'Noch keine neuen Transaktionen erfasst.';
+ $('transactionList').innerHTML=transactions.length?transactions.map((t,i)=>({...t,_idx:i})).reverse().slice(0,15).map(t=>`<div class="transaction"><div class="row"><b>${t.symbol} · ${{buy:'Kauf',sell:'Verkauf',deposit:'Einzahlung',withdraw:'Auszahlung'}[t.type]||t.type}</b><span>${money(t.amount)}</span></div><div class="note">${t.date} · ${t.qty?String(t.qty)+' Stück · ':''}${t.note||''}</div><div class="transaction-actions"><button class="danger" type="button" data-delete-tx="${t._idx}">Eintrag löschen</button></div></div>`).join(''):'Noch keine neuen Transaktionen erfasst.';
  const hist=$('historyChart');
  if(snapshots.length<2){hist.className='empty';hist.textContent='Die Aufzeichnung beginnt jetzt. Nach mindestens zwei verschiedenen Tagen wird deine Vermögenskurve sichtbar.';return;}
  const vals=snapshots.map(x=>x.value),lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1,w=640,h=190,p=12;
@@ -244,7 +269,8 @@ function renderAnalytics(totalValue,totalCost){
  hist.className='';hist.innerHTML=`<svg class="history-svg" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="#68a7ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="row note"><span>${snapshots[0].date}</span><b>${money(snapshots[snapshots.length-1].value)}</b><span>${today}</span></div>`;
 }
 $('assetForm').addEventListener('submit',e=>{e.preventDefault();const symbol=$('assetSymbol').value.trim().toUpperCase(),type=$('assetType').value,qty=Number($('assetQty').value),buy=Number($('assetBuy').value),cur=$('assetCurrency').value;if(!symbol||!(qty>0&&buy>0))return;let a=assets.find(x=>x.symbol===symbol);if(a){a.qty=qty;a.buy=buy;a.currency=cur;a.type=type;}else{assets.push({symbol,type,name:symbol==='MSTR'?'Strategy Inc.':symbol==='VUAA'?'Vanguard S&P 500 UCITS ETF':symbol,qty,buy,currency:cur,price:buy});}saveAssets();render();alert('Bestand gespeichert.');});
-$('transactionForm').addEventListener('submit',e=>{e.preventDefault();const amount=Number($('txAmount').value),qty=Number($('txQty').value)||0;if(!(amount>0))return;transactions.push({symbol:$('txSymbol').value,type:$('txType').value,date:$('txDate').value,amount,qty,note:$('txNote').value.trim()});saveTransactions();$('transactionForm').reset();$('txDate').value=new Date().toISOString().slice(0,10);render();alert('Transaktion gespeichert.');});
+$('transactionForm').addEventListener('submit',e=>{e.preventDefault();const amount=Number($('txAmount').value),qty=Number($('txQty').value)||0;if(!(amount>0))return;transactions.push({symbol:$('txSymbol').value,type:$('txType').value,date:$('txDate').value,amount,qty,note:$('txNote').value.trim()});saveTransactions();$('transactionForm').reset();$('transactionList').addEventListener('click',e=>{const btn=e.target.closest('[data-delete-tx]');if(!btn)return;const idx=Number(btn.dataset.deleteTx);if(!Number.isInteger(idx)||idx<0||idx>=transactions.length)return;const item=transactions[idx];if(!confirm(`Diesen Eintrag wirklich löschen?\\n${item.symbol} · ${item.date} · ${money(item.amount)}`))return;transactions.splice(idx,1);saveTransactions();render();});
+$('txDate').value=new Date().toISOString().slice(0,10);render();alert('Transaktion gespeichert.');});
 $('txDate').value=new Date().toISOString().slice(0,10);
 ['goalTargetInput','goalMonthlyInput','goalAgeInput','goalRetireAgeInput'].forEach(id=>$(id).addEventListener('input',()=>{
  goalSettings={targetEUR:Number($('goalTargetInput').value)||800000,monthlyCHF:Number($('goalMonthlyInput').value)||0,age:Number($('goalAgeInput').value)||44,retireAge:Number($('goalRetireAgeInput').value)||55};
