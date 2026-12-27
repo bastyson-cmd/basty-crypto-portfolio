@@ -368,7 +368,7 @@ async function refreshFxRate(){
    localStorage.setItem('basty_fx',String(fx));localStorage.setItem('basty_usd_fx',String(usdFx));
    $('fxRate').value=fx;$('usdRate').value=usdFx;
    status.textContent='1 EUR = '+fx.toFixed(5)+' CHF · 1 USD = '+usdFx.toFixed(5)+' CHF · Referenzdatum: '+(data.date||'aktuell');
-   status.className='note positive';render();
+   status.className='note positive';render();applyCoinbaseBtcToPositions();
  }catch(err){
    status.textContent='Wechselkurse momentan nicht erreichbar. Letzte gespeicherte Werte bleiben erhalten.';
    status.className='note';
@@ -404,6 +404,16 @@ async function refreshCryptoPrices(){
    status.className='note';
  }
 }
+function applyCoinbaseBtcToPositions(){
+ if(!(coinbaseBtcUsd>0&&usdFx>0))return;
+ const chf=coinbaseBtcUsd*usdFx;
+ livePricesCHF.BTC=chf;
+ let changed=false;
+ positions.forEach(p=>{
+  if(p.symbol.toUpperCase()==='BTC'&&Math.abs(Number(p.currentCHF)-chf)>0.0000001){p.currentCHF=chf;changed=true;}
+ });
+ if(changed){save();render();}
+}
 function updateBtcTicker(price){
  const usd=Number(price);if(!(usd>0))return;
  coinbaseBtcUsd=usd;coinbaseLastUpdate=Date.now();
@@ -412,7 +422,7 @@ function updateBtcTicker(price){
  $('btcTickerChf').textContent=eur>0?'≈ '+new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(eur)+' · USD/EUR Referenzkurs':'EUR-Umrechnung wird geladen …';
  $('btcTickerTime').textContent='Update '+new Date().toLocaleTimeString('de-CH');
  $('btcTickerState').textContent='LIVE';
- if(chf>0){livePricesCHF.BTC=chf;positions.forEach(p=>{if(p.symbol.toUpperCase()==='BTC'){p.currentCHF=chf;changed=true;}});if(changed){save();render();}}
+ applyCoinbaseBtcToPositions();
 }
 function connectCoinbaseTicker(){
  try{
