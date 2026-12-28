@@ -120,14 +120,14 @@ form{display:grid;gap:11px}label{font-size:12px;color:var(--muted);display:grid;
     </form>
     <p class="note">Wenn du mehrere Käufe desselben Coins hast, füge sie als einzelne Positionen mit ihrem jeweiligen Kaufpreis hinzu. Der gewichtete Durchschnitt wird automatisch berechnet.</p>
   </div>
-  <div class="card"><h2>Aktie / ETF hinzufügen oder aktualisieren</h2><form id="assetForm">
+  <div class="card"><h2>Aktie / ETF · Nachkauf hinzufügen</h2><form id="assetForm">
     <label>Anlageklasse<select id="assetType"><option value="stock">Aktie</option><option value="etf">ETF</option></select></label>
     <label>Symbol<input id="assetSymbol" list="assetSymbols" maxlength="15" value="MSTR" required><datalist id="assetSymbols"><option value="MSTR"><option value="VUAA"></datalist></label>
-    <label>Bestand / Anteile<input id="assetQty" type="number" min="0" step="any" required></label>
+    <label>Zusätzliche Anteile beim Nachkauf<input id="assetQty" type="number" min="0" step="any" required></label>
     <label>Ø Kaufpreis je Anteil (Originalwährung)<input id="assetBuy" type="number" min="0" step="any" required></label>
     <label>Währung<select id="assetCurrency"><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
-    <button class="primary" type="submit">Bestand speichern</button>
-  </form><p class="note">Startbestände aus deinen Screenshots sind vorausgefüllt. Du kannst sie hier korrigieren. Kurse werden automatisch abgefragt, sofern der Kursdienst erreichbar ist.</p></div>
+    <button class="primary" type="submit">Nachkauf hinzufügen</button>
+  </form><p class="note">Hier trägst du monatliche Nachkäufe ein. Die neuen Anteile werden immer zum vorhandenen Bestand addiert und der durchschnittliche Kaufpreis wird gewichtet neu berechnet. Für Verkäufe nutze das Formular „Kauf oder Verkauf erfassen“.</p></div>
   <div class="card"><h2>Kauf oder Verkauf erfassen</h2><form id="transactionForm">
     <label>Anlage<select id="txSymbol"><option value="MSTR">MSTR</option><option value="VUAA">VUAA</option><option value="BTC">BTC</option><option value="ETH">ETH</option><option value="OTHER">Anderer Coin</option></select></label>
     <label>Art<select id="txType"><option value="buy">Kauf / Einzahlung</option><option value="sell">Verkauf</option><option value="deposit">Einzahlung (Cash)</option><option value="withdraw">Auszahlung</option></select></label>
@@ -174,6 +174,16 @@ let goalSettings=JSON.parse(localStorage.getItem('basty_goal_v9')||'{\"targetEUR
 if(!Array.isArray(assets)){assets=[{symbol:'MSTR',type:'stock',name:'Strategy Inc.',qty:10.00656323,buy:100.84,currency:'USD',price:61.83},{symbol:'VUAA',type:'etf',name:'Vanguard S&P 500 UCITS ETF',qty:6.37649636,buy:124.59,currency:'EUR',price:132.96}];localStorage.setItem('basty_assets_v1',JSON.stringify(assets));}
 assets=assets.map(a=>({...a,type:a.type||(a.symbol==='VUAA'?'etf':'stock')}));
 let transactions=JSON.parse(localStorage.getItem('basty_transactions_v1')||'[]');
+// One-time recovery: restore the confirmed VUAA base holding when an earlier
+// replacement left only the 2026-12-28 monthly purchase in local storage.
+const vuaaRecovery=assets.find(a=>a.symbol==='VUAA'&&Math.abs(Number(a.qty)-0.40056606)<1e-7&&Math.abs(Number(a.buy)-134.26)<0.011);
+if(vuaaRecovery){
+ const baseQty=6.37649636,baseBuy=124.59,newQty=Number(vuaaRecovery.qty),newBuy=Number(vuaaRecovery.buy);
+ vuaaRecovery.qty=baseQty+newQty;
+ vuaaRecovery.buy=(baseQty*baseBuy+newQty*newBuy)/vuaaRecovery.qty;
+ saveAssets();
+ localStorage.setItem('basty_vuaa_recovery_20261228','1');
+}
 let snapshots=JSON.parse(localStorage.getItem('basty_snapshots_v1')||'[]');
 let portfolioATH=JSON.parse(localStorage.getItem('basty_portfolio_ath_v1')||'null');
 let sellCandidates=JSON.parse(localStorage.getItem('basty_sell_candidates_v10')||'[]');
@@ -307,7 +317,29 @@ function renderAnalytics(totalValue,totalCost){
  const pts=vals.map((v,i)=>`${p+i*(w-2*p)/(vals.length-1)},${h-p-(v-lo)/span*(h-2*p)}`).join(' ');
  hist.className='';hist.innerHTML=`<svg class="history-svg" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="#68a7ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="row note"><span>${snapshots[0].date}</span><b>${money(snapshots[snapshots.length-1].value)}</b><span>${today}</span></div>`;
 }
-$('assetForm').addEventListener('submit',e=>{e.preventDefault();const symbol=$('assetSymbol').value.trim().toUpperCase(),type=$('assetType').value,qty=Number($('assetQty').value),buy=Number($('assetBuy').value),cur=$('assetCurrency').value;if(!symbol||!(qty>0&&buy>0))return;let a=assets.find(x=>x.symbol===symbol);if(a){a.qty=qty;a.buy=buy;a.currency=cur;a.type=type;}else{assets.push({symbol,type,name:symbol==='MSTR'?'Strategy Inc.':symbol==='VUAA'?'Vanguard S&P 500 UCITS ETF':symbol,qty,buy,currency:cur,price:buy});}saveAssets();render();alert('Bestand gespeichert.');});
+$('assetForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const symbol=$('assetSymbol').value.trim().toUpperCase(),type=$('assetType').value,qty=Number($('assetQty').value),buy=Number($('assetBuy').value),cur=$('assetCurrency').value;
+ if(!symbol||!(qty>0&&buy>0)){alert('Bitte Symbol, Menge und Kaufpreis prüfen.');return;}
+ const rate=rateFor(cur);
+ if(!(rate>0)){alert('Der Wechselkurs für '+cur+' ist noch nicht verfügbar.');return;}
+ let a=assets.find(x=>x.symbol===symbol);
+ if(a){
+   if(a.currency!==cur){alert('Die vorhandene Position wird in '+a.currency+' geführt. Bitte dieselbe Währung auswählen.');return;}
+   const oldQty=Number(a.qty),newQty=oldQty+qty;
+   a.buy=(oldQty*Number(a.buy)+qty*buy)/newQty;
+   a.qty=newQty;
+   a.type=type;
+ }else{
+   a={symbol,type,name:symbol==='MSTR'?'Strategy Inc.':symbol==='VUAA'?'Vanguard S&P 500 UCITS ETF':symbol,qty,buy,currency:cur,price:buy};
+   assets.push(a);
+ }
+ transactions.push({symbol,type:'buy',date:new Date().toISOString().slice(0,10),amount:qty*buy*rate,qty,note:'Nachkauf über Bestandsformular'});
+ saveAssets();saveTransactions();render();
+ $('assetForm').reset();
+ $('assetSymbol').value='MSTR';$('assetType').value='stock';$('assetCurrency').value='USD';
+ alert('Nachkauf hinzugefügt. Dein bisheriger Bestand und der gewichtete Durchschnittspreis wurden aktualisiert.');
+});
 function reverseAssetTransaction(tx){
  if(!tx||!tx.assetSymbol||!(Number(tx.assetQty)>0))return;
  const symbol=String(tx.assetSymbol).toUpperCase();
