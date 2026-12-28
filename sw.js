@@ -1,4 +1,4 @@
-const CACHE_NAME = "basty-crypto-v10-2";
+const CACHE_NAME = "basty-crypto-v10-3";
 const FILES_TO_CACHE = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
